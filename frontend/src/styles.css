@@ -317,3 +317,39 @@ body.account-dropdown-open .ai-copilot-trigger {
   transform: scale(0.6) translateY(20px) !important;
   transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s !important;
 }
+
+/* ========================================================
+   Global Form Validation Feedback Styles
+   ======================================================== */
+.input-invalid {
+  border-color: #dc2626 !important;
+  background-color: #fef2f2 !important;
+}
+
+.input-invalid:focus {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14) !important;
+}
+
+.field-error-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: #dc2626;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-top: 5px;
+  line-height: 1.35;
+}
+
+.field-error-text i {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.field-hint-text {
+  display: block;
+  color: #64748b;
+  font-size: 0.76rem;
+  margin-top: 4px;
+}

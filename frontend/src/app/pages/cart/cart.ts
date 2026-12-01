@@ -9,6 +9,14 @@ import { OrderService } from '../../services/order.service';
 import { AuthService, Address } from '../../services/auth.service';
 import { UiService } from '../../services/ui.service';
 import { Subscription } from 'rxjs';
+import {
+  cleanPhoneDigits,
+  validateAddressLabel,
+  validateAddressText,
+  validateEmail,
+  validateName,
+  validatePhone,
+} from '../../utils/form-validators';
 
 export interface UpiLauncherPlugin {
   openUpi(options: { url: string; packageName?: string }): Promise<void>;
@@ -49,9 +57,12 @@ export class CartComponent implements OnInit, OnDestroy {
   savedAddresses: Address[] = [];
   selectedAddressId: string | null = null;
   showNewAddressForm = false;
+  addressLabelPreset: 'Home' | 'Work' | 'Other' = 'Home';
   newAddressLabel = 'Home';
   newAddressText = '';
   isAddingAddress = false;
+  fieldErrors: Record<string, string> = {};
+  addressErrors: Record<string, string> = {};
 
   couponInput = '';
   couponError = '';
@@ -571,8 +582,59 @@ export class CartComponent implements OnInit, OnDestroy {
     this.confirmRemoveItem(item);
   }
 
-  // --- Stepper ---
+  // --- Stepper & Form Validation ---
   currentStep = 1;
+
+  clearCheckoutError(field: string) {
+    if (this.fieldErrors[field]) {
+      delete this.fieldErrors[field];
+    }
+  }
+
+  validateCheckoutField(field: 'customerName' | 'customerPhone' | 'customerEmail' | 'deliveryAddress'): string {
+    let err = '';
+    if (field === 'customerName') {
+      err = validateName(this.customerName, { required: true });
+    } else if (field === 'customerPhone') {
+      err = validatePhone(this.customerPhone, { required: true, allowE164: true });
+    } else if (field === 'customerEmail') {
+      err = validateEmail(this.customerEmail, { required: false });
+    } else if (field === 'deliveryAddress') {
+      err = validateAddressText(this.deliveryAddress, { min: 10, max: 300, label: 'Complete address' });
+    }
+
+    if (err) {
+      this.fieldErrors[field] = err;
+    } else {
+      delete this.fieldErrors[field];
+    }
+    return err;
+  }
+
+  private validateCheckoutDetails(): string {
+    const nameErr = this.validateCheckoutField('customerName');
+    const phoneErr = this.validateCheckoutField('customerPhone');
+    const emailErr = this.validateCheckoutField('customerEmail');
+    let addrErr = '';
+
+    if (this.orderType === 'delivery') {
+      if (this.authService.isLoggedIn()) {
+        if (!this.selectedAddressId) {
+          addrErr = 'Please choose or add a delivery address.';
+          this.fieldErrors['selectedAddress'] = addrErr;
+        } else {
+          delete this.fieldErrors['selectedAddress'];
+        }
+      } else {
+        addrErr = this.validateCheckoutField('deliveryAddress');
+      }
+    } else {
+      delete this.fieldErrors['deliveryAddress'];
+      delete this.fieldErrors['selectedAddress'];
+    }
+
+    return nameErr || phoneErr || emailErr || addrErr || '';
+  }
 
   setStep(step: number) {
     if (step > 1) {
@@ -587,19 +649,10 @@ export class CartComponent implements OnInit, OnDestroy {
       return;
     }
     if (step === 3) {
-      if (!this.customerName || !this.customerPhone) {
-        this.showToast('Please fill in your Name and Phone Number.', 'error');
+      const firstErr = this.validateCheckoutDetails();
+      if (firstErr) {
+        this.cdr.detectChanges();
         return;
-      }
-      if (this.orderType === 'delivery') {
-        if (this.authService.isLoggedIn() && !this.selectedAddressId && this.savedAddresses.length > 0) {
-          this.showToast('Please select a delivery address.', 'error');
-          return;
-        }
-        if (!this.authService.isLoggedIn() && !this.deliveryAddress) {
-          this.showToast('Please provide a delivery address.', 'error');
-          return;
-        }
       }
     }
     if (step < this.currentStep || step === this.currentStep + 1) {
@@ -620,42 +673,87 @@ export class CartComponent implements OnInit, OnDestroy {
 
   openAddressModal() {
     this.isAddressModalOpen = true;
+    this.addressErrors = {};
+    this.addressLabelPreset = 'Home';
+    this.newAddressLabel = 'Home';
     this.activeModalTab = this.savedAddresses.length > 0 ? 'saved' : 'new';
   }
 
-  closeAddressModal() { this.isAddressModalOpen = false; }
+  closeAddressModal() {
+    this.isAddressModalOpen = false;
+    this.addressErrors = {};
+  }
 
-  switchModalTab(tab: 'saved' | 'new') { this.activeModalTab = tab; }
+  switchModalTab(tab: 'saved' | 'new') {
+    this.activeModalTab = tab;
+    this.addressErrors = {};
+  }
+
+  selectAddressLabelPreset(preset: 'Home' | 'Work' | 'Other') {
+    this.addressLabelPreset = preset;
+    this.newAddressLabel = preset === 'Other' ? '' : preset;
+    delete this.addressErrors['label'];
+  }
+
+  clearAddressModalError(field: string) {
+    if (this.addressErrors[field]) {
+      delete this.addressErrors[field];
+    }
+  }
+
+  validateAddressModalField(field: 'label' | 'fullAddress'): string {
+    const err =
+      field === 'label'
+        ? validateAddressLabel(this.newAddressLabel)
+        : validateAddressText(this.newAddressText, { min: 10, max: 300, label: 'Complete address' });
+    if (err) {
+      this.addressErrors[field] = err;
+    } else {
+      delete this.addressErrors[field];
+    }
+    return err;
+  }
 
   selectAddress(id: string | undefined) {
     if (id) {
       this.selectedAddressId = id;
+      delete this.fieldErrors['selectedAddress'];
       this.closeAddressModal();
     }
   }
 
   saveNewAddress() {
-    if (!this.newAddressLabel || !this.newAddressText) return;
-    
-    let addressToSave = this.newAddressText;
+    const labelErr = this.validateAddressModalField('label');
+    const addrErr = this.validateAddressModalField('fullAddress');
+    if (labelErr || addrErr) {
+      this.cdr.detectChanges();
+      return;
+    }
+
+    let addressToSave = this.newAddressText.trim();
     if (!addressToSave.toLowerCase().includes('meerut')) {
       addressToSave += ', Meerut, Uttar Pradesh';
     }
-    
+
     this.isAddingAddress = true;
-    this.authService.addAddress({ label: this.newAddressLabel, fullAddress: addressToSave }).subscribe({
+    this.authService.addAddress({ label: this.newAddressLabel.trim(), fullAddress: addressToSave }).subscribe({
       next: (user) => {
         this.isAddingAddress = false;
         this.newAddressText = '';
+        this.addressLabelPreset = 'Home';
+        this.newAddressLabel = 'Home';
+        this.addressErrors = {};
+        delete this.fieldErrors['selectedAddress'];
         if (user.addresses && user.addresses.length > 0) {
           const added = user.addresses[user.addresses.length - 1];
           this.selectedAddressId = added.id || null;
           this.closeAddressModal();
         }
       },
-      error: () => {
+      error: (err) => {
         this.isAddingAddress = false;
-        this.showToast('Failed to save address. Please try again.', 'error');
+        const msg = err?.error?.message;
+        this.showToast(Array.isArray(msg) ? msg.join(' | ') : msg || 'Failed to save address. Please try again.', 'error');
       }
     });
   }
@@ -668,20 +766,9 @@ export class CartComponent implements OnInit, OnDestroy {
 
   // --- Checkout: open Payment Modal ---
   checkout() {
-    // Allow guest checkout
-    // Validate address
-    if (this.orderType === 'delivery') {
-      if (this.savedAddresses.length > 0 && !this.selectedAddressId) {
-        this.showToast('Please select a delivery address.', 'error');
-        return;
-      }
-      if (!this.authService.isLoggedIn() && !this.deliveryAddress) {
-        this.showToast('Please provide a delivery address.', 'error');
-        return;
-      }
-    }
-    if (!this.customerName || !this.customerPhone) {
-      this.showToast('Please fill in your Name and Phone Number.', 'error');
+    const firstErr = this.validateCheckoutDetails();
+    if (firstErr) {
+      this.cdr.detectChanges();
       return;
     }
     // Open payment modal
@@ -762,10 +849,10 @@ export class CartComponent implements OnInit, OnDestroy {
       orderType: this.orderType,
       paymentMethod: this.paymentMethod,
       deliveryDetails: {
-        name: this.customerName,
-        phone: this.customerPhone,
-        address: finalAddress,
-        email: this.customerEmail || undefined
+        name: this.customerName.trim(),
+        phone: cleanPhoneDigits(this.customerPhone) || this.customerPhone.trim(),
+        address: finalAddress.trim(),
+        email: this.customerEmail.trim() || undefined
       }
     }).subscribe({
       next: (orderRes: any) => {

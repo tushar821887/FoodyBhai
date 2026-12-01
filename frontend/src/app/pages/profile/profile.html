@@ -8,7 +8,11 @@
     <div class="profile-header-card shadow-sm">
       <div class="avatar-wrapper">
         <div class="profile-avatar">
-          {{ user?.name?.charAt(0)?.toUpperCase() || 'U' }}
+          @if (user?.avatar) {
+            <img [src]="user.avatar" [alt]="user?.name || 'User Avatar'" class="profile-avatar-img" referrerpolicy="no-referrer">
+          } @else {
+            {{ user?.name?.charAt(0)?.toUpperCase() || 'U' }}
+          }
         </div>
         <div class="avatar-ring"></div>
       </div>
@@ -50,16 +54,46 @@
           </div>
           <div class="card-body">
             <div class="form-group-modern">
-              <label><i class="fa-regular fa-user"></i> Full Name</label>
-              <input type="text" [(ngModel)]="editData.name" class="form-control-modern">
+              <label><i class="fa-regular fa-user"></i> Full Name *</label>
+              <input
+                type="text"
+                [(ngModel)]="editData.name"
+                (ngModelChange)="clearEditError('name')"
+                (blur)="validateEditField('name')"
+                maxlength="100"
+                class="form-control-modern"
+                [class.input-invalid]="editErrors['name']">
+              <div class="field-error-text" *ngIf="editErrors['name']" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i><span>{{ editErrors['name'] }}</span>
+              </div>
             </div>
             <div class="form-group-modern">
               <label><i class="fa-solid fa-phone"></i> Phone Number</label>
-              <input type="text" [(ngModel)]="editData.phone" class="form-control-modern" placeholder="e.g. 9876543210">
+              <input
+                type="tel"
+                [(ngModel)]="editData.phone"
+                (ngModelChange)="clearEditError('phone')"
+                (blur)="validateEditField('phone')"
+                maxlength="16"
+                class="form-control-modern"
+                [class.input-invalid]="editErrors['phone']"
+                placeholder="e.g. 9876543210">
+              <div class="field-error-text" *ngIf="editErrors['phone']" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i><span>{{ editErrors['phone'] }}</span>
+              </div>
             </div>
             <div class="form-group-modern">
               <label><i class="fa-solid fa-cake-candles"></i> Date of Birth</label>
-              <input type="date" [(ngModel)]="editData.dateOfBirth" class="form-control-modern">
+              <input
+                type="date"
+                [(ngModel)]="editData.dateOfBirth"
+                (ngModelChange)="clearEditError('dateOfBirth')"
+                (blur)="validateEditField('dateOfBirth')"
+                class="form-control-modern"
+                [class.input-invalid]="editErrors['dateOfBirth']">
+              <div class="field-error-text" *ngIf="editErrors['dateOfBirth']" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i><span>{{ editErrors['dateOfBirth'] }}</span>
+              </div>
             </div>
             <div class="form-group-modern">
               <label><i class="fa-solid fa-venus-mars"></i> Gender</label>
@@ -449,16 +483,18 @@
           <label style="display: block; font-size: 0.8rem; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 8px;">Delivery Address in Meerut</label>
           <div style="margin-bottom: 10px;">
             <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 4px;">Street / Flat / House Address *</label>
-            <input type="text" [(ngModel)]="editStreet" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box;">
+            <input type="text" [(ngModel)]="editStreet" (ngModelChange)="clearEditSubError('street')" maxlength="300" [class.input-invalid]="editSubErrors['street']" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box;">
+            <div class="field-error-text" *ngIf="editSubErrors['street']" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ editSubErrors['street'] }}</span></div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
             <div>
               <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 4px;">Area in Meerut *</label>
-              <select [(ngModel)]="editArea" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box; background: white;">
+              <select [(ngModel)]="editArea" (ngModelChange)="clearEditSubError('area')" [class.input-invalid]="editSubErrors['area']" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box; background: white;">
                 <option value="" disabled>Select area</option>
                 <option *ngFor="let a of areasInMeerut" [value]="a">{{ a }}</option>
               </select>
+              <div class="field-error-text" *ngIf="editSubErrors['area']" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ editSubErrors['area'] }}</span></div>
             </div>
 
             <div>

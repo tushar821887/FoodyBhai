@@ -32,10 +32,10 @@ export class AdminComponent implements OnInit {
 
   constructor() {
     this.recipeForm = this.fb.group({
-      title: ['', Validators.required],
-      description: ['', Validators.required],
+      title: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
+      description: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(500)]],
       category: ['Main Course', Validators.required],
-      price: [0, [Validators.required, Validators.min(0)]],
+      price: [0, [Validators.required, Validators.min(1)]],
       isVeg: [true],
       image: [''],
       cuisine: ['Indian'],
@@ -61,7 +61,10 @@ export class AdminComponent implements OnInit {
   }
 
   onSubmit() {
-    if (this.recipeForm.invalid) return;
+    if (this.recipeForm.invalid) {
+      this.recipeForm.markAllAsTouched();
+      return;
+    }
 
     this.isLoading = true;
     this.errorMessage = '';

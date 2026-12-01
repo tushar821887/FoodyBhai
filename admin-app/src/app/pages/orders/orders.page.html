@@ -2084,6 +2084,46 @@
               </div>
             </div>
 
+            <!-- Google Sign-In OAuth Client ID Row -->
+            <div style="margin-bottom: 22px;">
+              <div class="form-group-modern" style="margin-bottom: 0;">
+                <label style="font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px;">
+                  <span>🔐</span> Google Sign-In OAuth 2.0 Web Client ID (Optional)
+                </label>
+                <div class="input-with-icon">
+                  <span class="input-icon">G</span>
+                  <input type="text" [(ngModel)]="googleClientId" placeholder="e.g. 1234567890-abc.apps.googleusercontent.com">
+                </div>
+                <small style="color: #64748b; font-size: 12px; margin-top: 5px; display: block;">
+                  Enables 1-click "Continue with Google" login on the website. Add your site domain to Authorized JavaScript Origins in Google Cloud Console.
+                </small>
+              </div>
+            </div>
+
+            <!-- Firebase Phone Auth (Free Spark Plan SMS OTP) -->
+            <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 16px 18px; margin-bottom: 22px;">
+              <div style="font-weight: 700; color: #9a3412; font-size: 13.5px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+                <span>🔥</span> Firebase Phone Auth (Free Spark Plan Mobile SMS OTP & Firebase Google Login)
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
+                <div class="form-group-modern" style="margin-bottom: 0;">
+                  <label style="font-weight: 700; color: #1e293b; font-size: 12px; margin-bottom: 6px; display: block;">Firebase Web API Key</label>
+                  <input type="text" [(ngModel)]="firebaseApiKey" placeholder="AIzaSy..." style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box;">
+                </div>
+                <div class="form-group-modern" style="margin-bottom: 0;">
+                  <label style="font-weight: 700; color: #1e293b; font-size: 12px; margin-bottom: 6px; display: block;">Firebase Project ID</label>
+                  <input type="text" [(ngModel)]="firebaseProjectId" placeholder="foody-bhai" style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box;">
+                </div>
+                <div class="form-group-modern" style="margin-bottom: 0;">
+                  <label style="font-weight: 700; color: #1e293b; font-size: 12px; margin-bottom: 6px; display: block;">Firebase Auth Domain</label>
+                  <input type="text" [(ngModel)]="firebaseAuthDomain" placeholder="foody-bhai.firebaseapp.com" style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box;">
+                </div>
+              </div>
+              <small style="color: #7c2d12; font-size: 12px; margin-top: 8px; display: block;">
+                Paste your Firebase Web API Key from Firebase Console &rarr; Project Settings to activate Firebase Phone SMS OTP and Firebase Google Sign-In immediately.
+              </small>
+            </div>
+
             <!-- Test result alert if tested -->
             <div *ngIf="smtpTestResult" [style.background]="smtpTestResult.success ? '#ecfdf5' : '#fef2f2'" [style.borderColor]="smtpTestResult.success ? '#a7f3d0' : '#fecaca'" style="border: 1px solid; border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px;">
               <span style="font-size: 22px;">{{ smtpTestResult.success ? '✅' : '❌' }}</span>

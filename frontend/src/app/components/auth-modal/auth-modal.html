@@ -1,44 +1,341 @@
-<div class="auth-modal-overlay" (click)="closeModal()">
-  <div class="auth-modal-container" (click)="$event.stopPropagation()">
-    <button class="close-btn" (click)="closeModal()">
-      <i class="fa-solid fa-xmark"></i>
-    </button>
-    
+<div [class.auth-modal-overlay]="!isInline" [class.auth-inline-wrapper]="isInline" (click)="!isInline && closeModal()">
+  <div class="auth-modal-container" [class.auth-inline-card]="isInline" (click)="$event.stopPropagation()">
+    @if (!isInline) {
+      <button type="button" class="close-btn" (click)="closeModal()" aria-label="Close login modal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    }
+
     <div class="auth-modal-header">
       <h2>
-        @if (authMode === 'login') { YOUR ACCOUNT }
+        @if (authMode === 'otp') { SIGN IN WITH OTP }
+        @else if (authMode === 'login') { PASSWORD LOGIN }
         @else if (authMode === 'register') { CREATE ACCOUNT }
         @else if (authMode === 'guest-set-password') { CREATE PASSWORD }
         @else if (authMode === 'forgot-password') { RESET PASSWORD }
         @else { TRACK GUEST ORDER }
       </h2>
+      @if (showPrimaryAuthTabs) {
+        <p class="auth-subtitle">Quick, secure access to your Foody Bhai account</p>
+      }
     </div>
+
+    <!-- Primary Auth Tabs (OTP Login / Password / Sign Up) -->
+    @if (showPrimaryAuthTabs) {
+      <div class="auth-mode-tabs" role="tablist" aria-label="Sign in method">
+        <button
+          type="button"
+          class="auth-mode-tab"
+          [class.active]="authMode === 'otp'"
+          (click)="switchToMode('otp')">
+          <i class="fa-solid fa-shield-halved"></i> OTP Login
+        </button>
+        <button
+          type="button"
+          class="auth-mode-tab"
+          [class.active]="authMode === 'login'"
+          (click)="switchToMode('login')">
+          <i class="fa-solid fa-key"></i> Password
+        </button>
+        <button
+          type="button"
+          class="auth-mode-tab"
+          [class.active]="authMode === 'register'"
+          (click)="switchToMode('register')">
+          <i class="fa-solid fa-user-plus"></i> Sign Up
+        </button>
+      </div>
+    }
 
     <!-- Error Alert -->
     @if (errorMessage) {
-      <div class="alert error" style="margin-bottom: 1rem;">
+      <div class="alert error" style="margin-bottom: 1rem;" role="alert">
         <i class="fa-solid fa-circle-exclamation" style="margin-right: 6px;"></i>{{ errorMessage }}
       </div>
     }
 
-    <!-- MODE: LOGIN OR REGISTER -->
+    <!-- Info Alert -->
+    @if (infoMessage) {
+      <div class="alert info" style="margin-bottom: 1rem;">
+        <i class="fa-solid fa-circle-info" style="margin-right: 6px;"></i>{{ infoMessage }}
+      </div>
+    }
+
+    <!-- MODE: LOGIN WITH OTP -->
+    @if (authMode === 'otp') {
+      <div class="auth-modal-form">
+        <!-- Container for Firebase Phone Auth reCAPTCHA -->
+        <div [id]="recaptchaContainerId" class="firebase-recaptcha-container"></div>
+
+        @if (otpStep === 'identifier') {
+          <div class="otp-intro-box">
+            <i class="fa-solid fa-bolt" style="color: var(--primary-color);"></i>
+            <span>
+              Enter your mobile number or email. We'll send a 6-digit one-time code to log you in
+              @if (hasPhoneOtpChannel && authConfig?.emailOtpEnabled) {
+                <span>instantly via SMS or Email.</span>
+              } @else if (hasPhoneOtpChannel) {
+                <span>via SMS.</span>
+              } @else if (authConfig?.emailOtpEnabled) {
+                <span>(Email OTP active).</span>
+              } @else {
+                <span>instantly.</span>
+              }
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label" for="otpIdentifier">Email or Mobile Number *</label>
+            <input
+              type="text"
+              id="otpIdentifier"
+              name="otpIdentifier"
+              [(ngModel)]="otpIdentifier"
+              (ngModelChange)="clearFieldError('otpIdentifier')"
+              (blur)="validateAuthField('otpIdentifier')"
+              (keyup.enter)="onSendLoginOtp()"
+              [placeholder]="otpIdentifierPlaceholder"
+              [class.input-invalid]="fieldErrors['otpIdentifier']"
+              [attr.aria-invalid]="!!fieldErrors['otpIdentifier']"
+              autocomplete="username"
+              autofocus>
+            @if (fieldErrors['otpIdentifier']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['otpIdentifier'] }}</span></div>
+            }
+          </div>
+
+          <button type="button" class="submit-btn" [disabled]="isLoading || isGoogleLoading" (click)="onSendLoginOtp()">
+            @if (isLoading) {
+              <i class="fa-solid fa-spinner fa-spin"></i> Sending OTP...
+            } @else {
+              <i class="fa-solid fa-paper-plane" style="margin-right: 6px;"></i> Send 6-Digit OTP
+            }
+          </button>
+        }
+
+        @if (otpStep === 'verify') {
+          <div class="otp-sent-banner">
+            <div class="otp-sent-title">
+              <i class="fa-solid fa-envelope-circle-check"></i>
+              <span>{{ otpIsNewUser ? 'Almost done! Verify to create account' : 'OTP Sent Successfully' }}</span>
+            </div>
+            <p class="otp-sent-desc">
+              {{ otpSuccessMessage || ('Enter the 6-digit code sent to ' + (otpMaskedEmail || otpMaskedPhone || otpIdentifier)) }}
+            </p>
+          </div>
+
+          @if (otpIsNewUser) {
+            <div class="form-group">
+              <label class="field-label" for="otpName">Your Full Name *</label>
+              <input
+                type="text"
+                id="otpName"
+                name="otpName"
+                [(ngModel)]="otpName"
+                (ngModelChange)="clearFieldError('otpName')"
+                (blur)="validateAuthField('otpName')"
+                [class.input-invalid]="fieldErrors['otpName']"
+                placeholder="e.g. Rahul Sharma"
+                maxlength="100"
+                autocomplete="name">
+              @if (fieldErrors['otpName']) {
+                <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['otpName'] }}</span></div>
+              }
+            </div>
+
+            @if (otpIdentifierType === 'email') {
+              <div class="form-group">
+                <label class="field-label" for="otpExtraPhone">Mobile Number (Optional, for delivery updates)</label>
+                <input
+                  type="tel"
+                  id="otpExtraPhone"
+                  name="otpExtraPhone"
+                  [(ngModel)]="otpExtraPhone"
+                  (ngModelChange)="clearFieldError('otpExtraPhone')"
+                  (blur)="validateAuthField('otpExtraPhone')"
+                  [class.input-invalid]="fieldErrors['otpExtraPhone']"
+                  placeholder="10-digit mobile number"
+                  maxlength="16"
+                  autocomplete="tel">
+                @if (fieldErrors['otpExtraPhone']) {
+                  <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['otpExtraPhone'] }}</span></div>
+                }
+              </div>
+            } @else {
+              <div class="form-group">
+                <label class="field-label" for="otpExtraEmail">Email Address (Optional, for order receipts)</label>
+                <input
+                  type="email"
+                  id="otpExtraEmail"
+                  name="otpExtraEmail"
+                  [(ngModel)]="otpExtraEmail"
+                  (ngModelChange)="clearFieldError('otpExtraEmail')"
+                  (blur)="validateAuthField('otpExtraEmail')"
+                  [class.input-invalid]="fieldErrors['otpExtraEmail']"
+                  placeholder="name@example.com"
+                  maxlength="254"
+                  autocomplete="email">
+                @if (fieldErrors['otpExtraEmail']) {
+                  <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['otpExtraEmail'] }}</span></div>
+                }
+              </div>
+            }
+          }
+
+          <div class="form-group">
+            <label class="field-label" for="otpCode">Enter 6-Digit OTP *</label>
+            <input
+              type="text"
+              id="otpCode"
+              name="otpCode"
+              [(ngModel)]="otpCode"
+              (ngModelChange)="clearFieldError('otpCode')"
+              (blur)="validateAuthField('otpCode')"
+              (keyup.enter)="onVerifyLoginOtp()"
+              placeholder="••••••"
+              maxlength="6"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              class="otp-code-input"
+              [class.input-invalid]="fieldErrors['otpCode']"
+              autofocus>
+            @if (fieldErrors['otpCode']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['otpCode'] }}</span></div>
+            }
+          </div>
+
+          <button type="button" class="submit-btn" [disabled]="isLoading || isGoogleLoading" (click)="onVerifyLoginOtp()">
+            @if (isLoading) {
+              <i class="fa-solid fa-spinner fa-spin"></i> Verifying...
+            } @else {
+              <i class="fa-solid fa-circle-check" style="margin-right: 6px;"></i>
+              {{ otpIsNewUser ? 'Verify & Create Account' : 'Verify & Login' }}
+            }
+          </button>
+
+          <div class="otp-actions-row">
+            <a href="javascript:void(0)" (click)="backToOtpIdentifier()" class="muted-link">
+              &larr; Change email/phone
+            </a>
+            @if (otpResendCountdown > 0) {
+              <span class="countdown-label">Resend in {{ otpResendCountdown }}s</span>
+            } @else {
+              <a href="javascript:void(0)" (click)="onSendLoginOtp()" class="resend-link">
+                <i class="fa-solid fa-rotate-right"></i> Resend OTP
+              </a>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- MODE: PASSWORD LOGIN OR REGISTER -->
     @if (authMode === 'login' || authMode === 'register') {
-      <form class="auth-modal-form" (ngSubmit)="onSubmit()">
+      <form class="auth-modal-form" (ngSubmit)="onSubmit()" novalidate>
         @if (authMode === 'register') {
           <div class="form-group">
-            <input type="text" id="name" name="name" [(ngModel)]="formData.name" placeholder="Full Name *" required>
+            <label class="field-label" for="regName">Full Name *</label>
+            <input
+              type="text"
+              id="regName"
+              name="name"
+              [(ngModel)]="formData.name"
+              (ngModelChange)="clearFieldError('registerName')"
+              (blur)="validateAuthField('registerName')"
+              [class.input-invalid]="fieldErrors['registerName']"
+              placeholder="e.g. Rahul Sharma"
+              maxlength="100"
+              autocomplete="name">
+            @if (fieldErrors['registerName']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['registerName'] }}</span></div>
+            }
           </div>
+
           <div class="form-group">
-            <input type="tel" id="phone" name="phone" [(ngModel)]="formData.phone" placeholder="Phone Number (Optional)">
+            <label class="field-label" for="regPhone">Mobile Number (Optional)</label>
+            <input
+              type="tel"
+              id="regPhone"
+              name="phone"
+              [(ngModel)]="formData.phone"
+              (ngModelChange)="clearFieldError('registerPhone')"
+              (blur)="validateAuthField('registerPhone')"
+              [class.input-invalid]="fieldErrors['registerPhone']"
+              placeholder="10-digit mobile number"
+              maxlength="16"
+              autocomplete="tel">
+            @if (fieldErrors['registerPhone']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['registerPhone'] }}</span></div>
+            }
           </div>
         }
 
         <div class="form-group">
-          <input [type]="authMode === 'login' ? 'text' : 'email'" id="email" name="email" [(ngModel)]="formData.email" [placeholder]="authMode === 'login' ? 'Email or 10-digit Phone Number *' : 'Account Email *'" required>
+          <label class="field-label" for="authEmail">{{ authMode === 'login' ? 'Email or Mobile Number *' : 'Email Address *' }}</label>
+          <input
+            [type]="authMode === 'login' ? 'text' : 'email'"
+            id="authEmail"
+            name="email"
+            [(ngModel)]="formData.email"
+            (ngModelChange)="clearFieldError(authMode === 'login' ? 'loginIdentifier' : 'registerEmail')"
+            (blur)="validateAuthField(authMode === 'login' ? 'loginIdentifier' : 'registerEmail')"
+            [class.input-invalid]="fieldErrors[authMode === 'login' ? 'loginIdentifier' : 'registerEmail']"
+            [placeholder]="authMode === 'login' ? 'Email or 10-digit Phone Number *' : 'name@example.com'"
+            maxlength="254"
+            autocomplete="username">
+          @if (fieldErrors[authMode === 'login' ? 'loginIdentifier' : 'registerEmail']) {
+            <div class="field-error-text" role="alert">
+              <i class="fa-solid fa-circle-exclamation"></i>
+              <span>{{ fieldErrors[authMode === 'login' ? 'loginIdentifier' : 'registerEmail'] }}</span>
+            </div>
+          }
         </div>
 
         <div class="form-group">
-          <input type="password" id="password" name="password" [(ngModel)]="formData.password" placeholder="Account Password *" required>
+          <label class="field-label" for="authPassword">Password *</label>
+          <div class="password-input-wrap">
+            <input
+              [type]="(authMode === 'login' ? showLoginPassword : showRegisterPassword) ? 'text' : 'password'"
+              id="authPassword"
+              name="password"
+              [(ngModel)]="formData.password"
+              (ngModelChange)="clearFieldError(authMode === 'login' ? 'loginPassword' : 'registerPassword')"
+              (blur)="validateAuthField(authMode === 'login' ? 'loginPassword' : 'registerPassword')"
+              [class.input-invalid]="fieldErrors[authMode === 'login' ? 'loginPassword' : 'registerPassword']"
+              [placeholder]="authMode === 'register' ? 'Min 8 chars, upper, lower & number' : 'Enter your password'"
+              maxlength="128"
+              style="padding-right: 42px;"
+              [attr.autocomplete]="authMode === 'login' ? 'current-password' : 'new-password'">
+            <button
+              type="button"
+              class="password-eye-btn"
+              (click)="authMode === 'login' ? (showLoginPassword = !showLoginPassword) : (showRegisterPassword = !showRegisterPassword)"
+              [attr.aria-label]="(authMode === 'login' ? showLoginPassword : showRegisterPassword) ? 'Hide password' : 'Show password'">
+              <i class="fa-solid" [class.fa-eye]="!(authMode === 'login' ? showLoginPassword : showRegisterPassword)" [class.fa-eye-slash]="authMode === 'login' ? showLoginPassword : showRegisterPassword"></i>
+            </button>
+          </div>
+          @if (fieldErrors[authMode === 'login' ? 'loginPassword' : 'registerPassword']) {
+            <div class="field-error-text" role="alert">
+              <i class="fa-solid fa-circle-exclamation"></i>
+              <span>{{ fieldErrors[authMode === 'login' ? 'loginPassword' : 'registerPassword'] }}</span>
+            </div>
+          }
+          @if (authMode === 'register' && formData.password) {
+            <div class="password-rules-grid">
+              <span [class.rule-met]="registerPasswordChecks.minLength">
+                <i class="fa-solid" [class.fa-circle-check]="registerPasswordChecks.minLength" [class.fa-circle]="!registerPasswordChecks.minLength"></i> 8+ chars
+              </span>
+              <span [class.rule-met]="registerPasswordChecks.hasUpper">
+                <i class="fa-solid" [class.fa-circle-check]="registerPasswordChecks.hasUpper" [class.fa-circle]="!registerPasswordChecks.hasUpper"></i> Uppercase
+              </span>
+              <span [class.rule-met]="registerPasswordChecks.hasLower">
+                <i class="fa-solid" [class.fa-circle-check]="registerPasswordChecks.hasLower" [class.fa-circle]="!registerPasswordChecks.hasLower"></i> Lowercase
+              </span>
+              <span [class.rule-met]="registerPasswordChecks.hasNumber">
+                <i class="fa-solid" [class.fa-circle-check]="registerPasswordChecks.hasNumber" [class.fa-circle]="!registerPasswordChecks.hasNumber"></i> Number
+              </span>
+            </div>
+          }
           @if (authMode === 'login') {
             <div style="display: flex; justify-content: flex-end; margin-top: 6px;">
               <a href="javascript:void(0)" (click)="switchToMode('forgot-password')" style="color: var(--primary-color); font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
@@ -50,11 +347,46 @@
 
         @if (authMode === 'register') {
           <div class="form-group">
-            <input type="password" id="confirmPassword" name="confirmPassword" [(ngModel)]="formData.confirmPassword" placeholder="Confirm Password *" required>
+            <label class="field-label" for="regConfirmPassword">Confirm Password *</label>
+            <div class="password-input-wrap">
+              <input
+                [type]="showRegisterConfirmPassword ? 'text' : 'password'"
+                id="regConfirmPassword"
+                name="confirmPassword"
+                [(ngModel)]="formData.confirmPassword"
+                (ngModelChange)="clearFieldError('registerConfirmPassword')"
+                (blur)="validateAuthField('registerConfirmPassword')"
+                [class.input-invalid]="fieldErrors['registerConfirmPassword']"
+                placeholder="Re-enter your password"
+                maxlength="128"
+                style="padding-right: 42px;"
+                autocomplete="new-password">
+              <button
+                type="button"
+                class="password-eye-btn"
+                (click)="showRegisterConfirmPassword = !showRegisterConfirmPassword"
+                [attr.aria-label]="showRegisterConfirmPassword ? 'Hide confirm password' : 'Show confirm password'">
+                <i class="fa-solid" [class.fa-eye]="!showRegisterConfirmPassword" [class.fa-eye-slash]="showRegisterConfirmPassword"></i>
+              </button>
+            </div>
+            @if (fieldErrors['registerConfirmPassword']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['registerConfirmPassword'] }}</span></div>
+            }
           </div>
-          <div class="form-check">
-            <input type="checkbox" id="terms" required>
-            <label for="terms">By clicking 'Register', I agree to the <a href="javascript:void(0)">Terms of Use</a> & <a href="javascript:void(0)">Privacy Policy</a>.</label>
+
+          <div>
+            <div class="form-check">
+              <input
+                type="checkbox"
+                id="terms"
+                name="acceptTerms"
+                [(ngModel)]="formData.acceptTerms"
+                (ngModelChange)="clearFieldError('registerTerms')">
+              <label for="terms">By clicking 'Register', I agree to the <a href="/terms" target="_blank">Terms of Use</a> & <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</label>
+            </div>
+            @if (fieldErrors['registerTerms']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['registerTerms'] }}</span></div>
+            }
           </div>
         } @else {
           <div class="form-check">
@@ -63,33 +395,63 @@
           </div>
         }
 
-        <button type="submit" class="submit-btn" [disabled]="isLoading">
+        <button type="submit" class="submit-btn" [disabled]="isLoading || isGoogleLoading">
           @if (isLoading) {
             <i class="fa-solid fa-spinner fa-spin"></i> Please wait...
           } @else {
             {{ authMode === 'login' ? 'Login' : 'Register' }}
           }
         </button>
-
-        <div class="auth-modal-footer">
-          <a href="javascript:void(0)" (click)="toggleMode()" class="toggle-link">
-            {{ authMode === 'login' ? 'New here? Create an account' : 'Already have an account? Login' }}
-          </a>
-
-          <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed #e2e8f0; text-align: center;">
-            <a href="javascript:void(0)" (click)="switchToMode('guest-lookup')" style="color: var(--primary-color); font-size: 13.5px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-              <i class="fa-solid fa-location-crosshairs"></i> Placed an order as Guest? Track or set password &rarr;
-            </a>
-          </div>
-        </div>
       </form>
+    }
+
+    <!-- GOOGLE SIGN-IN SECTION & GUEST FOOTER (on primary auth tabs) -->
+    @if (showGoogleSection) {
+      <div class="auth-divider">
+        <span>OR</span>
+      </div>
+
+      <div class="google-signin-section">
+        @if (isGoogleLoading) {
+          <div class="google-loading-btn">
+            <i class="fa-solid fa-spinner fa-spin"></i> Signing in with Google...
+          </div>
+        } @else if (authConfig?.googleClientId && !googleScriptFailed) {
+          <div #googleBtnHost class="google-btn-host"></div>
+          @if (!googleScriptReady) {
+            <button type="button" class="google-custom-btn" disabled>
+              <span class="google-g-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.22 7.21 24 12 24z"/><path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.88 0 11.67c0 2.79.37 4.22 1.01 5.5l4.01-3.14z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.78 1.01 6.83l4.01 3.14C6 6.94 8.75 4.75 12 4.75z"/></svg>
+              </span>
+              <span>Loading Google Sign-In...</span>
+            </button>
+          }
+        } @else {
+          <button type="button" class="google-custom-btn" (click)="onGoogleButtonClick()">
+            <span class="google-g-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.05 21.22 7.21 24 12 24z"/><path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.01C.37 7.45 0 8.88 0 11.67c0 2.79.37 4.22 1.01 5.5l4.01-3.14z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.78 1.01 6.83l4.01 3.14C6 6.94 8.75 4.75 12 4.75z"/></svg>
+            </span>
+            <span>{{ googleScriptFailed ? 'Retry Google Sign-In' : 'Continue with Google' }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="auth-modal-footer">
+        <a href="javascript:void(0)" (click)="toggleMode()" class="toggle-link">
+          {{ authMode === 'register' ? 'Already have an account? Sign in with OTP' : 'New here? Create an account with password' }}
+        </a>
+
+        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px dashed #e2e8f0; text-align: center;">
+          <a href="javascript:void(0)" (click)="switchToMode('guest-lookup')" style="color: var(--primary-color); font-size: 13.5px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="fa-solid fa-location-crosshairs"></i> Placed an order as Guest? Track or set password &rarr;
+          </a>
+        </div>
+      </div>
     }
 
     <!-- MODE: FORGOT PASSWORD (STANDARD 3-STEP PROCESS) -->
     @if (authMode === 'forgot-password') {
       <div class="auth-modal-form">
-
-        <!-- STEP 1: Enter Identifier (Email or Mobile) -->
         @if (forgotStep === 'identifier') {
           <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #475569; line-height: 1.5;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 700; color: #1e293b;">
@@ -99,8 +461,21 @@
           </div>
 
           <div class="form-group">
-            <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Registered Email or Phone Number *</label>
-            <input type="text" [(ngModel)]="forgotIdentifier" (keyup.enter)="onSendForgotOtp()" placeholder="e.g. name@gmail.com or 9876543210" class="form-control" autofocus>
+            <label class="field-label" for="forgotIdentifier">Registered Email or Phone Number *</label>
+            <input
+              type="text"
+              id="forgotIdentifier"
+              [(ngModel)]="forgotIdentifier"
+              (ngModelChange)="clearFieldError('forgotIdentifier')"
+              (blur)="validateAuthField('forgotIdentifier')"
+              (keyup.enter)="onSendForgotOtp()"
+              placeholder="e.g. name@gmail.com or 9876543210"
+              class="form-control"
+              [class.input-invalid]="fieldErrors['forgotIdentifier']"
+              autofocus>
+            @if (fieldErrors['forgotIdentifier']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['forgotIdentifier'] }}</span></div>
+            }
           </div>
 
           <button type="button" class="submit-btn" [disabled]="isLoading" (click)="onSendForgotOtp()">
@@ -112,7 +487,6 @@
           </button>
         }
 
-        <!-- STEP 2: Verify OTP Code -->
         @if (forgotStep === 'verify') {
           <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #166534; line-height: 1.5;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 700; color: #14532d;">
@@ -123,16 +497,23 @@
           </div>
 
           <div class="form-group">
-            <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Enter 6-Digit Verification Code *</label>
+            <label class="field-label" for="forgotOtp">Enter 6-Digit Verification Code *</label>
             <input 
-              type="text" 
-              [(ngModel)]="forgotOtp" 
+              type="text"
+              id="forgotOtp"
+              [(ngModel)]="forgotOtp"
+              (ngModelChange)="clearFieldError('forgotOtp')"
+              (blur)="validateAuthField('forgotOtp')"
               (keyup.enter)="onVerifyOtpSubmit()"
               placeholder="••••••" 
               maxlength="6" 
-              class="form-control" 
-              style="font-size: 22px; font-weight: 800; letter-spacing: 6px; text-align: center; padding: 12px;"
+              inputmode="numeric"
+              class="form-control otp-code-input"
+              [class.input-invalid]="fieldErrors['forgotOtp']"
               autofocus>
+            @if (fieldErrors['forgotOtp']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['forgotOtp'] }}</span></div>
+            }
           </div>
 
           <button type="button" class="submit-btn" [disabled]="isLoading" (click)="onVerifyOtpSubmit()">
@@ -159,7 +540,6 @@
           </div>
         }
 
-        <!-- STEP 3: Set New Password (Only after successful verification) -->
         @if (forgotStep === 'new-password') {
           <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #1e40af; line-height: 1.5;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 700; color: #1e3a8a;">
@@ -168,24 +548,50 @@
             Create a secure new password for your account below.
           </div>
 
-          <div class="form-group" style="position: relative;">
-            <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">New Password *</label>
-            <div style="position: relative;">
-              <input [type]="showNewPassword ? 'text' : 'password'" [(ngModel)]="forgotNewPassword" placeholder="Minimum 6 characters" class="form-control" style="padding-right: 40px;" autofocus>
-              <button type="button" (click)="toggleShowNewPassword()" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; cursor: pointer;">
+          <div class="form-group">
+            <label class="field-label" for="forgotNewPw">New Password *</label>
+            <div class="password-input-wrap">
+              <input
+                [type]="showNewPassword ? 'text' : 'password'"
+                id="forgotNewPw"
+                [(ngModel)]="forgotNewPassword"
+                (ngModelChange)="clearFieldError('forgotNewPassword')"
+                (blur)="validateAuthField('forgotNewPassword')"
+                placeholder="Minimum 6 characters"
+                class="form-control"
+                [class.input-invalid]="fieldErrors['forgotNewPassword']"
+                style="padding-right: 40px;"
+                autofocus>
+              <button type="button" class="password-eye-btn" (click)="toggleShowNewPassword()">
                 <i class="fa-solid" [class.fa-eye]="!showNewPassword" [class.fa-eye-slash]="showNewPassword"></i>
               </button>
             </div>
+            @if (fieldErrors['forgotNewPassword']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['forgotNewPassword'] }}</span></div>
+            }
           </div>
 
-          <div class="form-group" style="position: relative;">
-            <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Confirm New Password *</label>
-            <div style="position: relative;">
-              <input [type]="showConfirmPassword ? 'text' : 'password'" [(ngModel)]="forgotConfirmPassword" (keyup.enter)="onSetNewPasswordSubmit()" placeholder="Re-type your new password" class="form-control" style="padding-right: 40px;">
-              <button type="button" (click)="toggleShowConfirmPassword()" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; cursor: pointer;">
+          <div class="form-group">
+            <label class="field-label" for="forgotConfirmPw">Confirm New Password *</label>
+            <div class="password-input-wrap">
+              <input
+                [type]="showConfirmPassword ? 'text' : 'password'"
+                id="forgotConfirmPw"
+                [(ngModel)]="forgotConfirmPassword"
+                (ngModelChange)="clearFieldError('forgotConfirmPassword')"
+                (blur)="validateAuthField('forgotConfirmPassword')"
+                (keyup.enter)="onSetNewPasswordSubmit()"
+                placeholder="Re-type your new password"
+                class="form-control"
+                [class.input-invalid]="fieldErrors['forgotConfirmPassword']"
+                style="padding-right: 40px;">
+              <button type="button" class="password-eye-btn" (click)="toggleShowConfirmPassword()">
                 <i class="fa-solid" [class.fa-eye]="!showConfirmPassword" [class.fa-eye-slash]="showConfirmPassword"></i>
               </button>
             </div>
+            @if (fieldErrors['forgotConfirmPassword']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['forgotConfirmPassword'] }}</span></div>
+            }
           </div>
 
           <button type="button" class="submit-btn" [disabled]="isLoading" (click)="onSetNewPasswordSubmit()">
@@ -198,8 +604,8 @@
         }
 
         <div class="auth-modal-footer">
-          <a href="javascript:void(0)" (click)="switchToMode('login')" class="toggle-link" style="font-size: 13px;">
-            &larr; Back to Regular Login
+          <a href="javascript:void(0)" (click)="switchToMode('otp')" class="toggle-link" style="font-size: 13px;">
+            &larr; Back to Login
           </a>
         </div>
       </div>
@@ -216,18 +622,52 @@
         </div>
 
         <div class="form-group">
-          <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Account Email or Phone</label>
-          <input type="text" [(ngModel)]="guestIdentifier" placeholder="Email or Phone Number" class="form-control" style="background: #f8fafc;">
+          <label class="field-label" for="guestIdSetPw">Account Email or Phone *</label>
+          <input
+            type="text"
+            id="guestIdSetPw"
+            [(ngModel)]="guestIdentifier"
+            (ngModelChange)="clearFieldError('guestIdentifier')"
+            (blur)="validateAuthField('guestIdentifier')"
+            placeholder="Email or Phone Number"
+            class="form-control"
+            [class.input-invalid]="fieldErrors['guestIdentifier']"
+            style="background: #f8fafc;">
+          @if (fieldErrors['guestIdentifier']) {
+            <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['guestIdentifier'] }}</span></div>
+          }
         </div>
 
         <div class="form-group">
-          <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">New Password *</label>
-          <input type="password" [(ngModel)]="guestNewPassword" placeholder="Minimum 6 characters" class="form-control">
+          <label class="field-label" for="guestNewPw">New Password *</label>
+          <input
+            type="password"
+            id="guestNewPw"
+            [(ngModel)]="guestNewPassword"
+            (ngModelChange)="clearFieldError('guestNewPassword')"
+            (blur)="validateAuthField('guestNewPassword')"
+            placeholder="Minimum 6 characters"
+            class="form-control"
+            [class.input-invalid]="fieldErrors['guestNewPassword']">
+          @if (fieldErrors['guestNewPassword']) {
+            <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['guestNewPassword'] }}</span></div>
+          }
         </div>
 
         <div class="form-group">
-          <label style="font-size: 12.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 4px;">Confirm Password *</label>
-          <input type="password" [(ngModel)]="guestConfirmPassword" placeholder="Re-type your password" class="form-control">
+          <label class="field-label" for="guestConfirmPw">Confirm Password *</label>
+          <input
+            type="password"
+            id="guestConfirmPw"
+            [(ngModel)]="guestConfirmPassword"
+            (ngModelChange)="clearFieldError('guestConfirmPassword')"
+            (blur)="validateAuthField('guestConfirmPassword')"
+            placeholder="Re-type your password"
+            class="form-control"
+            [class.input-invalid]="fieldErrors['guestConfirmPassword']">
+          @if (fieldErrors['guestConfirmPassword']) {
+            <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['guestConfirmPassword'] }}</span></div>
+          }
         </div>
 
         <button type="button" class="submit-btn" [disabled]="isLoading" (click)="onGuestSetPasswordSubmit()">
@@ -243,8 +683,8 @@
         </button>
 
         <div class="auth-modal-footer">
-          <a href="javascript:void(0)" (click)="switchToMode('login')" class="toggle-link" style="font-size: 13px;">
-            &larr; Back to Regular Login
+          <a href="javascript:void(0)" (click)="switchToMode('otp')" class="toggle-link" style="font-size: 13px;">
+            &larr; Back to Login
           </a>
         </div>
       </div>
@@ -258,7 +698,19 @@
         </p>
 
         <div class="form-group">
-          <input type="text" [(ngModel)]="guestIdentifier" (keyup.enter)="onGuestLookupTrack()" placeholder="Phone Number, Email, or Order ID *" class="form-control" autofocus>
+          <input
+            type="text"
+            [(ngModel)]="guestIdentifier"
+            (ngModelChange)="clearFieldError('guestLookupIdentifier')"
+            (blur)="validateAuthField('guestLookupIdentifier')"
+            (keyup.enter)="onGuestLookupTrack()"
+            placeholder="Phone Number, Email, or Order ID *"
+            class="form-control"
+            [class.input-invalid]="fieldErrors['guestLookupIdentifier']"
+            autofocus>
+          @if (fieldErrors['guestLookupIdentifier']) {
+            <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['guestLookupIdentifier'] }}</span></div>
+          }
         </div>
 
         <button type="button" class="submit-btn" (click)="onGuestLookupTrack()">
@@ -270,8 +722,8 @@
         </button>
 
         <div class="auth-modal-footer">
-          <a href="javascript:void(0)" (click)="switchToMode('login')" class="toggle-link" style="font-size: 13px;">
-            &larr; Back to Regular Login
+          <a href="javascript:void(0)" (click)="switchToMode('otp')" class="toggle-link" style="font-size: 13px;">
+            &larr; Back to Login
           </a>
         </div>
       </div>

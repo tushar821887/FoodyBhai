@@ -15,7 +15,12 @@
           <p class="text-muted">You need to be logged in to manage your addresses.</p>
         </div>
       } @else {
-        
+        @if (successMessage) {
+          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-left: 4px solid #10b981; color: #065f46; padding: 0.9rem 1.1rem; border-radius: 8px; margin-bottom: 1.25rem; font-weight: 600;" role="status">
+            <i class="fa-solid fa-circle-check" style="margin-right: 6px; color: #10b981;"></i>{{ successMessage }}
+          </div>
+        }
+
         <div class="address-grid">
           @for (addr of savedAddresses; track addr.id) {
             <div class="address-card">
@@ -48,35 +53,74 @@
         }
 
         <button type="button" class="btn btn-outline w-100 mt-4" (click)="toggleNewAddressForm()">
-          <i class="fa-solid fa-plus"></i> Add New Address
+          <i class="fa-solid" [class.fa-plus]="!showNewAddressForm" [class.fa-xmark]="showNewAddressForm"></i>
+          {{ showNewAddressForm ? 'Close Address Form' : 'Add New Address' }}
         </button>
 
         @if (showNewAddressForm) {
-          <div class="new-address-form mt-4 animate-fade-in">
+          <form class="new-address-form mt-4 animate-fade-in" (ngSubmit)="saveNewAddress()" novalidate>
             <h4 class="mb-3">Save a new address</h4>
-            <div class="form-group mb-3">
-              <label class="d-block mb-2 font-weight-bold">Address Label (e.g., Home, Work)</label>
-              <div class="label-badges">
-                <button type="button" class="badge-btn" [class.active]="newAddressLabel === 'Home'" (click)="newAddressLabel = 'Home'">Home</button>
-                <button type="button" class="badge-btn" [class.active]="newAddressLabel === 'Work'" (click)="newAddressLabel = 'Work'">Work</button>
-                <button type="button" class="badge-btn" [class.active]="newAddressLabel === 'Other'" (click)="newAddressLabel = 'Other'">Other</button>
+
+            @if (errorMessage) {
+              <div style="background: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #dc2626; color: #b91c1c; padding: 0.8rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem;" role="alert">
+                <i class="fa-solid fa-circle-exclamation" style="margin-right: 6px;"></i>{{ errorMessage }}
               </div>
-              <input type="text" [(ngModel)]="newAddressLabel" placeholder="Custom label" class="form-control mt-2" *ngIf="newAddressLabel !== 'Home' && newAddressLabel !== 'Work'">
+            }
+
+            <div class="form-group mb-3">
+              <label class="d-block mb-2 font-weight-bold">Address Label *</label>
+              <div class="label-badges">
+                <button type="button" class="badge-btn" [class.active]="labelPreset === 'Home'" (click)="selectLabelPreset('Home')">Home</button>
+                <button type="button" class="badge-btn" [class.active]="labelPreset === 'Work'" (click)="selectLabelPreset('Work')">Work</button>
+                <button type="button" class="badge-btn" [class.active]="labelPreset === 'Other'" (click)="selectLabelPreset('Other')">Other</button>
+              </div>
+              @if (labelPreset === 'Other') {
+                <input
+                  type="text"
+                  name="addressLabel"
+                  [(ngModel)]="newAddressLabel"
+                  (ngModelChange)="clearFieldError('label')"
+                  (blur)="validateField('label')"
+                  placeholder="Enter custom label (e.g. Hostel, Parents House)"
+                  maxlength="30"
+                  class="form-control mt-2"
+                  [class.input-invalid]="fieldErrors['label']">
+              }
+              @if (fieldErrors['label']) {
+                <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['label'] }}</span></div>
+              }
             </div>
             
             <div class="form-group mb-4">
-              <label class="d-block mb-2 font-weight-bold">Complete Address</label>
-              <textarea [(ngModel)]="newAddressText" placeholder="House/Flat No., Street, Landmark..." class="form-control" rows="3"></textarea>
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <label class="d-block mb-2 font-weight-bold" for="newAddressText">Complete Address *</label>
+                <small style="color: #64748b; font-size: 12px;">{{ (newAddressText || '').trim().length }}/300</small>
+              </div>
+              <textarea
+                id="newAddressText"
+                name="fullAddress"
+                [(ngModel)]="newAddressText"
+                (ngModelChange)="clearFieldError('fullAddress')"
+                (blur)="validateField('fullAddress')"
+                placeholder="House/Flat No., Street, Colony, Landmark..."
+                maxlength="300"
+                class="form-control"
+                [class.input-invalid]="fieldErrors['fullAddress']"
+                [attr.aria-invalid]="!!fieldErrors['fullAddress']"
+                rows="3"></textarea>
+              @if (fieldErrors['fullAddress']) {
+                <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['fullAddress'] }}</span></div>
+              }
               <small class="text-muted mt-1 d-block">We deliver in Meerut area only.</small>
             </div>
             
             <div class="d-flex gap-2">
-              <button type="button" class="btn btn-secondary flex-1" (click)="showNewAddressForm = false">Cancel</button>
-              <button type="button" class="btn btn-primary flex-1" (click)="saveNewAddress()" [disabled]="isAddingAddress || !newAddressText">
+              <button type="button" class="btn btn-secondary flex-1" (click)="toggleNewAddressForm()">Cancel</button>
+              <button type="submit" class="btn btn-primary flex-1" [disabled]="isAddingAddress">
                 {{ isAddingAddress ? 'Saving...' : 'Save Address' }}
               </button>
             </div>
-          </div>
+          </form>
         }
       }
     </div>

@@ -9,6 +9,14 @@ import { RecipeService, Recipe } from '../../services/recipe.service';
 import { CmsService } from '../../services/cms.service';
 import { CmsPage, CmsSection } from '../../models/cms.model';
 import { DynamicSectionRendererComponent } from '../../components/cms/dynamic-section-renderer/dynamic-section-renderer.component';
+import {
+  cleanPhoneDigits,
+  validateAddressText,
+  validateEmail,
+  validateFutureOrTodayDate,
+  validateName,
+  validatePhone,
+} from '../../utils/form-validators';
 
 export interface ThaliAddon {
   id: string;
@@ -88,6 +96,7 @@ export class TiffinComponent implements OnInit {
   specialInstructions = '';
   paymentMethod: 'cod' | 'upi' | 'online' = 'cod';
   formErrors: { [key: string]: string } = {};
+  bookingSubmitError = '';
 
   // FAQ state
   activeFaqIndex: number | null = 0;
@@ -446,6 +455,7 @@ export class TiffinComponent implements OnInit {
     this.activeBookingPlan = plan;
     this.bookingDuration = duration || this.selectedDuration;
     this.formErrors = {};
+    this.bookingSubmitError = '';
     this.isBookingModalOpen = true;
     if (typeof document !== 'undefined') {
       document.body.style.overflow = 'hidden';
@@ -454,30 +464,54 @@ export class TiffinComponent implements OnInit {
 
   closeBookingModal() {
     this.isBookingModalOpen = false;
+    this.bookingSubmitError = '';
     if (typeof document !== 'undefined') {
       document.body.style.overflow = 'auto';
     }
   }
 
+  clearFieldError(field: string) {
+    if (this.formErrors[field]) {
+      delete this.formErrors[field];
+    }
+    this.bookingSubmitError = '';
+  }
+
   validateForm(): boolean {
     this.formErrors = {};
-    if (!this.customerName.trim()) this.formErrors['name'] = 'Name is required';
-    const phonePattern = /^[6-9]\d{9}$/;
-    const cleanPhone = this.customerPhone.replace(/[\s\-\+]/g, '').slice(-10);
-    if (!phonePattern.test(cleanPhone)) {
-      this.formErrors['phone'] = 'Please enter a valid 10-digit mobile number';
-    }
-    if (!this.street.trim()) this.formErrors['street'] = 'House / flat / street address is required';
-    if (!this.area) this.formErrors['area'] = 'Please select your area in Meerut';
-    if (!this.startDate) this.formErrors['startDate'] = 'Please select a starting date';
+    const nameErr = validateName(this.customerName, { required: true, label: 'Full name' });
+    if (nameErr) this.formErrors['name'] = nameErr;
+
+    const phoneErr = validatePhone(this.customerPhone, { required: true, allowE164: true });
+    if (phoneErr) this.formErrors['phone'] = phoneErr;
+
+    const emailErr = validateEmail(this.customerEmail, { required: false });
+    if (emailErr) this.formErrors['email'] = emailErr;
+
+    const streetErr = validateAddressText(this.street, {
+      min: 5,
+      max: 300,
+      label: 'House / flat / street address',
+    });
+    if (streetErr) this.formErrors['street'] = streetErr;
+
+    if (!this.area) this.formErrors['area'] = 'Please select your area in Meerut.';
+
+    const dateErr = validateFutureOrTodayDate(this.startDate, 'Start date');
+    if (dateErr) this.formErrors['startDate'] = dateErr;
+
     return Object.keys(this.formErrors).length === 0;
   }
 
   submitBooking() {
-    if (!this.validateForm() || !this.activeBookingPlan) return;
+    this.bookingSubmitError = '';
+    if (!this.validateForm() || !this.activeBookingPlan) {
+      this.cdr.detectChanges();
+      return;
+    }
 
     this.isSubmitting = true;
-    const cleanPhone = this.customerPhone.replace(/[\s\-\+]/g, '').slice(-10);
+    const cleanPhone = cleanPhoneDigits(this.customerPhone) || this.customerPhone.replace(/[\s\-\+]/g, '').slice(-10);
 
     const payload: TiffinOrderPayload = {
       customerName: this.customerName.trim(),
@@ -513,9 +547,12 @@ export class TiffinComponent implements OnInit {
         this.isSuccessModalOpen = true;
         this.cdr.detectChanges();
       },
-      error: () => {
+      error: (err) => {
         this.isSubmitting = false;
-        alert('Could not submit booking right now. Please try again or call kitchen.');
+        const msg = err?.error?.message;
+        this.bookingSubmitError = Array.isArray(msg)
+          ? msg.join(' | ')
+          : msg || 'Could not submit booking right now. Please try again or call kitchen.';
         this.cdr.detectChanges();
       }
     });

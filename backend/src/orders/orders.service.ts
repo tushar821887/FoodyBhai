@@ -47,6 +47,29 @@ export class OrdersService {
       throw new BadRequestException('We are currently offline and not accepting orders.');
     }
 
+    if (!orderData?.items || !Array.isArray(orderData.items) || orderData.items.length === 0) {
+      throw new BadRequestException('Your cart is empty. Please add at least one item before placing an order.');
+    }
+
+    const rawName = (orderData?.deliveryDetails?.name || '').toString().trim();
+    const rawPhone = (orderData?.deliveryDetails?.phone || '').toString().trim();
+    const rawEmail = (orderData?.deliveryDetails?.email || '').toString().trim();
+    const rawAddress = (orderData?.deliveryDetails?.address || '').toString().trim();
+
+    if (rawName.length < 2) {
+      throw new BadRequestException('Please enter a valid full name (at least 2 characters).');
+    }
+    const cleanOrderPhone = this.usersService.cleanPhone(rawPhone);
+    if (!/^\d{10}$/.test(cleanOrderPhone)) {
+      throw new BadRequestException('Please enter a valid 10-digit mobile number.');
+    }
+    if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawEmail)) {
+      throw new BadRequestException('Please enter a valid email address.');
+    }
+    if (orderData?.orderType !== 'pickup' && rawAddress.length < 8) {
+      throw new BadRequestException('Please provide a complete delivery address (at least 8 characters).');
+    }
+
     // Verify stock availability for all items
     if (orderData?.items && Array.isArray(orderData.items)) {
       for (const item of orderData.items) {
@@ -86,10 +109,20 @@ export class OrdersService {
         }
 
         if (targetUser) {
-          const hasRealPassword = !!targetUser.passwordHash && !targetUser.needsPasswordSet;
+          const isEstablishedAccount = Boolean(
+            targetUser.passwordHash ||
+            targetUser.googleId ||
+            targetUser.firebaseUid ||
+            targetUser.isVerified ||
+            targetUser.authProvider === 'google' ||
+            targetUser.authProvider === 'otp' ||
+            targetUser.authProvider === 'firebase_phone' ||
+            targetUser.authProvider === 'firebase_google' ||
+            !targetUser.needsPasswordSet
+          );
 
-          if (hasRealPassword) {
-            // Established account with password: DO NOT auto-login as this user!
+          if (isEstablishedAccount) {
+            // Established account (password, OTP, or Google): DO NOT auto-login as this user!
             resolvedUserId = targetUser._id.toString();
             guestAuth = null;
           } else {

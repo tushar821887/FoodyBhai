@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -9,12 +10,16 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { UsersModule } from '../users/users.module';
 import { AgentsModule } from '../agents/agents.module';
 import { SettingsModule } from '../settings/settings.module';
+import { OtpChallenge, OtpChallengeSchema } from './schemas/otp-challenge.schema';
 
 @Module({
   imports: [
     UsersModule,
     AgentsModule,
     SettingsModule,
+    MongooseModule.forFeature([
+      { name: OtpChallenge.name, schema: OtpChallengeSchema },
+    ]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

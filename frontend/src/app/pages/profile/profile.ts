@@ -8,6 +8,14 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Router, RouterModule } from '@angular/router';
 import { AppUpdateService } from '../../services/app-update.service';
+import {
+  cleanPhoneDigits,
+  validateAddressText,
+  validateDateOfBirth,
+  validateName,
+  validatePassword,
+  validatePhone,
+} from '../../utils/form-validators';
 
 @Component({
   selector: 'app-profile',
@@ -63,6 +71,8 @@ export class Profile implements OnInit {
   // Edit Mode
   isEditing = false;
   editData: any = {};
+  editErrors: Record<string, string> = {};
+  editSubErrors: Record<string, string> = {};
   message = '';
   isError = false;
 
@@ -135,12 +145,36 @@ export class Profile implements OnInit {
   }
 
   initEditData() {
+    this.editErrors = {};
     this.editData = {
       name: this.user?.name || '',
       phone: this.user?.phone || '',
       dateOfBirth: this.user?.dateOfBirth || '',
       gender: this.user?.gender || ''
     };
+  }
+
+  clearEditError(field: string) {
+    if (this.editErrors[field]) {
+      delete this.editErrors[field];
+    }
+  }
+
+  validateEditField(field: 'name' | 'phone' | 'dateOfBirth'): string {
+    let err = '';
+    if (field === 'name') {
+      err = validateName(this.editData.name, { required: true });
+    } else if (field === 'phone') {
+      err = validatePhone(this.editData.phone, { required: false, allowE164: true });
+    } else if (field === 'dateOfBirth') {
+      err = validateDateOfBirth(this.editData.dateOfBirth);
+    }
+    if (err) {
+      this.editErrors[field] = err;
+    } else {
+      delete this.editErrors[field];
+    }
+    return err;
   }
 
   calculateStats() {
@@ -161,7 +195,24 @@ export class Profile implements OnInit {
   }
 
   saveProfile() {
-    this.http.put(`${environment.apiUrl}/users/${this.user.id}`, this.editData, {
+    this.validateEditField('name');
+    this.validateEditField('phone');
+    this.validateEditField('dateOfBirth');
+
+    if (Object.keys(this.editErrors).length > 0) {
+      this.cdr.detectChanges();
+      return;
+    }
+
+    const payload = {
+      ...this.editData,
+      name: (this.editData.name || '').trim(),
+      phone: (this.editData.phone || '').trim()
+        ? cleanPhoneDigits(this.editData.phone) || this.editData.phone.trim()
+        : '',
+    };
+
+    this.http.put(`${environment.apiUrl}/users/${this.user.id}`, payload, {
       headers: { Authorization: `Bearer ${this.authService.getToken()}` }
     }).subscribe({
       next: (updatedUser: any) => {
@@ -170,20 +221,31 @@ export class Profile implements OnInit {
         localStorage.setItem('foodybhai_user', JSON.stringify({ ...current, ...updatedUser }));
         
         this.isEditing = false;
+        this.editErrors = {};
         this.message = 'Profile updated successfully!';
         this.isError = false;
+        this.cdr.detectChanges();
         setTimeout(() => this.message = '', 3000);
       },
-      error: () => {
-        this.message = 'Failed to update profile. Please try again.';
+      error: (err) => {
+        const msg = err?.error?.message;
+        this.message = Array.isArray(msg) ? msg.join(' | ') : msg || 'Failed to update profile. Please try again.';
         this.isError = true;
+        this.cdr.detectChanges();
       }
     });
   }
 
   saveProfilePassword() {
-    if (!this.profilePassword || this.profilePassword.length < 6) {
-      this.passwordMsg = 'Password must be at least 6 characters.';
+    const pwErr = validatePassword(this.profilePassword, {
+      required: true,
+      minLength: 6,
+      maxLength: 128,
+      requireComplexity: false,
+      label: 'Password',
+    });
+    if (pwErr) {
+      this.passwordMsg = pwErr;
       this.passwordMsgIsError = true;
       return;
     }
@@ -266,6 +328,7 @@ export class Profile implements OnInit {
 
   openEditSubModal(sub: any) {
     this.editingSub = sub;
+    this.editSubErrors = {};
     this.editMealSlot = sub.mealSlot || 'both';
     this.editStreet = sub.deliveryAddress?.street || '';
     this.editArea = sub.deliveryAddress?.area || '';
@@ -274,15 +337,31 @@ export class Profile implements OnInit {
     this.isEditSubModalOpen = true;
   }
 
+  clearEditSubError(field: string) {
+    if (this.editSubErrors[field]) {
+      delete this.editSubErrors[field];
+    }
+  }
+
   closeEditSubModal() {
     this.isEditSubModalOpen = false;
     this.editingSub = null;
+    this.editSubErrors = {};
   }
 
   saveSubscriptionChanges() {
     if (!this.editingSub) return;
-    if (!this.editStreet.trim() || !this.editArea) {
-      alert('Please provide street address and area in Meerut.');
+    this.editSubErrors = {};
+    const streetErr = validateAddressText(this.editStreet, {
+      min: 5,
+      max: 300,
+      label: 'Street / house address',
+    });
+    if (streetErr) this.editSubErrors['street'] = streetErr;
+    if (!this.editArea) this.editSubErrors['area'] = 'Please select your area in Meerut.';
+
+    if (Object.keys(this.editSubErrors).length > 0) {
+      this.cdr.detectChanges();
       return;
     }
 

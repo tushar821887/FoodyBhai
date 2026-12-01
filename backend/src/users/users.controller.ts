@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Delete, Body, Param, UseGuards, Request, Put, BadRequestException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CreateAddressDto } from './dto/create-address.dto';
 
 @Controller('users')
 @UseGuards(JwtAuthGuard)
@@ -49,7 +50,7 @@ export class UsersController {
   }
 
   @Post('addresses')
-  async addAddress(@Request() req: any, @Body() addressData: any) {
+  async addAddress(@Request() req: any, @Body() addressData: CreateAddressDto) {
     const userId = req.user.id || req.user._id || req.user.sub;
     return this.usersService.addAddress(userId, addressData);
   }

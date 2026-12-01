@@ -273,6 +273,10 @@ export class OrdersPage implements OnInit, OnDestroy {
   smtpPass: string = '';
   smtpFrom: string = '';
   fast2smsKey: string = '';
+  googleClientId: string = '';
+  firebaseApiKey: string = '';
+  firebaseProjectId: string = 'foody-bhai';
+  firebaseAuthDomain: string = 'foody-bhai.firebaseapp.com';
 
   get effectiveUpiId(): string {
     return this.upiId || '8218870579@ptyes';
@@ -430,6 +434,10 @@ export class OrdersPage implements OnInit, OnDestroy {
     this.api.getSetting('smtp_pass').subscribe(res => { if (res && res.value) this.smtpPass = res.value; });
     this.api.getSetting('smtp_from').subscribe(res => { if (res && res.value) this.smtpFrom = res.value; });
     this.api.getSetting('fast2sms_api_key').subscribe(res => { if (res && res.value) this.fast2smsKey = res.value; });
+    this.api.getSetting('google_client_id').subscribe(res => { if (res && res.value) this.googleClientId = res.value; });
+    this.api.getSetting('firebase_api_key').subscribe(res => { if (res && res.value) this.firebaseApiKey = res.value; });
+    this.api.getSetting('firebase_project_id').subscribe(res => { if (res && res.value) this.firebaseProjectId = res.value; });
+    this.api.getSetting('firebase_auth_domain').subscribe(res => { if (res && res.value) this.firebaseAuthDomain = res.value; });
     this.api.getSetting('tax_gst_percent').subscribe(res => { if (res && res.value !== undefined) this.gstPercent = Number(res.value) || 0; });
     this.api.getSetting('platform_fee').subscribe(res => { if (res && res.value !== undefined) this.platformFee = Number(res.value) || 0; });
     this.api.getSetting('delivery_fee').subscribe(res => { if (res && res.value !== undefined) this.deliveryFee = Number(res.value) || 0; });
@@ -1163,6 +1171,13 @@ export class OrdersPage implements OnInit, OnDestroy {
       this.api.getSetting('smtp_pass').subscribe(res => { if (res && res.value) this.smtpPass = res.value; });
       this.api.getSetting('smtp_from').subscribe(res => { if (res && res.value) this.smtpFrom = res.value; });
       this.api.getSetting('fast2sms_api_key').subscribe(res => { if (res && res.value) this.fast2smsKey = res.value; });
+      this.api.getSetting('google_client_id').subscribe(res => { if (res && res.value) this.googleClientId = res.value; });
+      this.api.getSetting('firebase_api_key').subscribe(res => { if (res && res.value) this.firebaseApiKey = res.value; });
+      this.api.getSetting('firebase_project_id').subscribe(res => { if (res && res.value) this.firebaseProjectId = res.value; });
+      this.api.getSetting('firebase_auth_domain').subscribe(res => { if (res && res.value) this.firebaseAuthDomain = res.value; });
+    this.api.getSetting('firebase_api_key').subscribe(res => { if (res && res.value) this.firebaseApiKey = res.value; });
+    this.api.getSetting('firebase_project_id').subscribe(res => { if (res && res.value) this.firebaseProjectId = res.value; });
+    this.api.getSetting('firebase_auth_domain').subscribe(res => { if (res && res.value) this.firebaseAuthDomain = res.value; });
     this.api.getSetting('tax_gst_percent').subscribe(res => { if (res && res.value !== undefined) this.gstPercent = Number(res.value) || 0; });
     this.api.getSetting('platform_fee').subscribe(res => { if (res && res.value !== undefined) this.platformFee = Number(res.value) || 0; });
     this.api.getSetting('delivery_fee').subscribe(res => { if (res && res.value !== undefined) this.deliveryFee = Number(res.value) || 0; });
@@ -1569,9 +1584,13 @@ export class OrdersPage implements OnInit, OnDestroy {
     this.api.saveSetting('smtp_user', user).subscribe();
     this.api.saveSetting('smtp_pass', pass).subscribe();
     this.api.saveSetting('smtp_from', from).subscribe();
+    this.api.saveSetting('google_client_id', (this.googleClientId || '').trim()).subscribe();
+    this.api.saveSetting('firebase_api_key', (this.firebaseApiKey || '').trim()).subscribe();
+    this.api.saveSetting('firebase_project_id', (this.firebaseProjectId || 'foody-bhai').trim()).subscribe();
+    this.api.saveSetting('firebase_auth_domain', (this.firebaseAuthDomain || 'foody-bhai.firebaseapp.com').trim()).subscribe();
     this.api.saveSetting('fast2sms_api_key', (this.fast2smsKey || '').trim()).subscribe(() => {
       if (showNotification) {
-        this.showNotification('✅ Email (SMTP) & SMS Gateway settings saved successfully!', 'success');
+        this.showNotification('✅ Email (SMTP), SMS, Firebase & Google Sign-In settings saved successfully!', 'success');
       }
       this.cdr.detectChanges();
     });

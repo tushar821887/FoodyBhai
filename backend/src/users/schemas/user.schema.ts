@@ -28,6 +28,10 @@ const AddressSchema = SchemaFactory.createForClass(Address);
       delete ret._id;
       delete ret.__v;
       delete ret.passwordHash;
+      delete ret.resetOtp;
+      delete ret.resetOtpExpires;
+      delete ret.resetToken;
+      delete ret.resetTokenExpires;
       return ret;
     },
   },
@@ -68,6 +72,24 @@ export class User {
 
   @Prop({ default: false })
   isGuestConverted: boolean;
+
+  @Prop({ type: String, default: null, index: true })
+  googleId: string | null;
+
+  @Prop({ type: String, default: null, index: true })
+  firebaseUid: string | null;
+
+  @Prop({ type: String, default: null })
+  avatar: string | null;
+
+  @Prop({ type: String, default: 'local' })
+  authProvider: string;
+
+  @Prop({ default: false })
+  isVerified: boolean;
+
+  @Prop({ type: Date, default: null })
+  lastLoginAt: Date | null;
 
   @Prop({ default: 'user', enum: ['user', 'admin'] })
   role: string;

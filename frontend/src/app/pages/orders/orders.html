@@ -102,7 +102,7 @@
 
         <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #f1f5f9; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13.5px; color: #64748b;">
           <span>Have an existing account?</span>
-          <a routerLink="/login" style="color: var(--primary-color, #ea580c); font-weight: 600; text-decoration: none;">Login to view order history &rarr;</a>
+          <a routerLink="/login" [queryParams]="{ returnUrl: '/orders' }" style="color: var(--primary-color, #ea580c); font-weight: 600; text-decoration: none;">Login to view order history &rarr;</a>
         </div>
       </div>
     } @else if (errorMessage) {
@@ -130,7 +130,7 @@
               Live Tracking Mode active for Guest Order. Have an account? <strong>Log in with your password</strong> to see your full order history.
             </span>
           </div>
-          <a routerLink="/login" style="background: var(--primary-color, #ea580c); color: white; padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+          <a routerLink="/login" [queryParams]="{ returnUrl: '/orders' }" style="background: var(--primary-color, #ea580c); color: white; padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
             <i class="fa-solid fa-right-to-bracket"></i> Login
           </a>
         </div>
@@ -483,16 +483,18 @@
         <label style="display: block; font-size: 0.8rem; font-weight: 800; text-transform: uppercase; color: #64748b; margin-bottom: 8px;">Delivery Address in Meerut</label>
         <div style="margin-bottom: 10px;">
           <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 4px;">Street / Flat / House Address *</label>
-          <input type="text" [(ngModel)]="editStreet" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box;">
+          <input type="text" [(ngModel)]="editStreet" (ngModelChange)="clearEditSubError('street')" maxlength="300" [class.input-invalid]="editSubErrors['street']" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box;">
+          <div class="field-error-text" *ngIf="editSubErrors['street']" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ editSubErrors['street'] }}</span></div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
           <div>
             <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #475569; margin-bottom: 4px;">Area in Meerut *</label>
-            <select [(ngModel)]="editArea" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box; background: white;">
+            <select [(ngModel)]="editArea" (ngModelChange)="clearEditSubError('area')" [class.input-invalid]="editSubErrors['area']" style="width: 100%; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.88rem; box-sizing: border-box; background: white;">
               <option value="" disabled>Select area</option>
               <option *ngFor="let a of areasInMeerut" [value]="a">{{ a }}</option>
             </select>
+            <div class="field-error-text" *ngIf="editSubErrors['area']" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ editSubErrors['area'] }}</span></div>
           </div>
 
           <div>

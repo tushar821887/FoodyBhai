@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, Logger } from '@nestjs/common';
+import { Injectable, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import * as bcrypt from 'bcryptjs';
@@ -78,17 +78,111 @@ export class UsersService {
     });
   }
 
+  async findByGoogleId(googleId: string): Promise<UserDocument | null> {
+    if (!googleId) return null;
+    return this.userModel.findOne({ googleId: googleId.trim() });
+  }
+
+  async findByFirebaseUid(firebaseUid: string): Promise<UserDocument | null> {
+    if (!firebaseUid) return null;
+    return this.userModel.findOne({ firebaseUid: firebaseUid.trim() });
+  }
+
   async findByEmailOrPhone(identifier: string): Promise<UserDocument | null> {
     if (!identifier) return null;
     const trimmed = identifier.trim();
-    const clean = this.cleanPhone(trimmed);
-    // If identifier is 10 digits phone
-    if (clean.length === 10) {
-      const userByPhone = await this.findByPhone(clean);
-      if (userByPhone) return userByPhone;
+    if (!trimmed.includes('@')) {
+      const clean = this.cleanPhone(trimmed);
+      if (clean.length === 10) {
+        const userByPhone = await this.findByPhone(clean);
+        if (userByPhone) return userByPhone;
+      }
     }
-    // Also try finding by email
     return this.userModel.findOne({ email: trimmed.toLowerCase() });
+  }
+
+  async createOtpUser(data: {
+    name: string;
+    email: string;
+    phone?: string;
+  }): Promise<UserDocument> {
+    const cleanPhone = data.phone ? this.cleanPhone(data.phone) : undefined;
+    const safeName = (data.name || '').trim();
+    const finalName = safeName.length >= 2 ? safeName.slice(0, 100) : 'Foody User';
+
+    const user = new this.userModel({
+      name: finalName,
+      email: data.email.toLowerCase().trim(),
+      phone: cleanPhone || undefined,
+      passwordHash: '',
+      needsPasswordSet: false,
+      isGuestConverted: false,
+      authProvider: 'otp',
+      isVerified: true,
+      role: 'user',
+      lastLoginAt: new Date(),
+    });
+
+    this.logger.log(`Created new OTP user: ${user.email}`);
+    return user.save();
+  }
+
+  async createGoogleUser(data: {
+    name: string;
+    email: string;
+    googleId: string;
+    avatar?: string;
+  }): Promise<UserDocument> {
+    const safeName = (data.name || '').trim();
+    const finalName = safeName.length >= 2 ? safeName.slice(0, 100) : 'Foody User';
+
+    const user = new this.userModel({
+      name: finalName,
+      email: data.email.toLowerCase().trim(),
+      googleId: data.googleId.trim(),
+      avatar: data.avatar || null,
+      passwordHash: '',
+      needsPasswordSet: false,
+      isGuestConverted: false,
+      authProvider: 'google',
+      isVerified: true,
+      role: 'user',
+      lastLoginAt: new Date(),
+    });
+
+    this.logger.log(`Created new Google user: ${user.email}`);
+    return user.save();
+  }
+
+  async createFirebaseUser(data: {
+    name: string;
+    email: string;
+    phone?: string;
+    firebaseUid: string;
+    avatar?: string;
+    authProvider?: string;
+  }): Promise<UserDocument> {
+    const cleanPhone = data.phone ? this.cleanPhone(data.phone) : undefined;
+    const safeName = (data.name || '').trim();
+    const finalName = safeName.length >= 2 ? safeName.slice(0, 100) : 'Foody User';
+
+    const user = new this.userModel({
+      name: finalName,
+      email: data.email.toLowerCase().trim(),
+      phone: cleanPhone || undefined,
+      firebaseUid: data.firebaseUid.trim(),
+      avatar: data.avatar || null,
+      passwordHash: '',
+      needsPasswordSet: false,
+      isGuestConverted: false,
+      authProvider: data.authProvider || 'firebase_phone',
+      isVerified: true,
+      role: 'user',
+      lastLoginAt: new Date(),
+    });
+
+    this.logger.log(`Created new Firebase user: ${user.email}`);
+    return user.save();
   }
 
   async createGuestUser(
@@ -105,10 +199,16 @@ export class UsersService {
     // Check if email already registered
     const existingByEmail = await this.findByEmail(finalEmail);
     if (existingByEmail) {
-      if (!existingByEmail.passwordHash || existingByEmail.needsPasswordSet) {
+      const isUnverifiedGuest =
+        !existingByEmail.passwordHash &&
+        !existingByEmail.googleId &&
+        !existingByEmail.firebaseUid &&
+        !existingByEmail.isVerified &&
+        existingByEmail.needsPasswordSet;
+      if (isUnverifiedGuest) {
         return existingByEmail;
       }
-      // If email is already taken by a registered password-protected user,
+      // If email is already taken by an established user,
       // fallback to a unique guest alias to prevent identity collision
       finalEmail = `${cleanP || 'guest'}_${Date.now()}@foodybhai.in`;
     }
@@ -162,14 +262,33 @@ export class UsersService {
   }
 
   async updateUser(id: string, updateData: any): Promise<UserDocument | null> {
+    if (updateData.name !== undefined) {
+      const trimmedName = String(updateData.name).trim();
+      if (trimmedName.length < 2 || trimmedName.length > 100) {
+        throw new BadRequestException('Name must be between 2 and 100 characters.');
+      }
+      updateData.name = trimmedName;
+    }
     if (updateData.password) {
+      if (String(updateData.password).length < 6) {
+        throw new BadRequestException('Password must be at least 6 characters long.');
+      }
       const salt = await bcrypt.genSalt(12);
       updateData.passwordHash = await bcrypt.hash(updateData.password, salt);
       updateData.needsPasswordSet = false;
       delete updateData.password;
     }
-    if (updateData.phone) {
-      updateData.phone = this.cleanPhone(updateData.phone);
+    if (updateData.phone !== undefined) {
+      const trimmedPhone = String(updateData.phone).trim();
+      if (trimmedPhone) {
+        const clean = this.cleanPhone(trimmedPhone);
+        if (!/^\d{10}$/.test(clean)) {
+          throw new BadRequestException('Please provide a valid 10-digit phone number.');
+        }
+        updateData.phone = clean;
+      } else {
+        updateData.phone = '';
+      }
     }
     return this.userModel.findByIdAndUpdate(id, updateData, { new: true }).select('-passwordHash');
   }

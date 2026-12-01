@@ -48,7 +48,7 @@
       </div>
       
       <div class="contact-form-container animate-fade-in" style="animation-delay: 0.2s">
-        <form class="contact-form" (ngSubmit)="sendMessage()">
+        <form class="contact-form" (ngSubmit)="sendMessage()" novalidate>
           <h3 class="form-title">Send us a Message</h3>
           
           @if (submitSuccess) {
@@ -63,29 +63,92 @@
           }
           
           @if (submitError) {
-            <div class="alert" style="background: #ffebee; color: #c62828; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; border-left: 4px solid #c62828;">
-              <i class="fa-solid fa-circle-exclamation"></i> Oops! Something went wrong. Please try again later.
+            <div class="alert" style="background: #fef2f2; color: #b91c1c; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; border: 1px solid #fecaca; border-left: 4px solid #dc2626;" role="alert">
+              <i class="fa-solid fa-circle-exclamation"></i> {{ submitErrorMessage || 'Oops! Something went wrong. Please try again later.' }}
             </div>
           }
           
           <div class="form-group">
-            <label for="name">Your Name *</label>
-            <input type="text" id="name" name="name" [(ngModel)]="contactData.name" class="form-control" placeholder="John Doe" required [disabled]="isSubmitting">
+            <label for="contactName">Your Name *</label>
+            <input
+              type="text"
+              id="contactName"
+              name="name"
+              [(ngModel)]="contactData.name"
+              (ngModelChange)="clearFieldError('name')"
+              (blur)="validateField('name')"
+              class="form-control"
+              [class.input-invalid]="fieldErrors['name']"
+              [attr.aria-invalid]="!!fieldErrors['name']"
+              placeholder="e.g. Rahul Sharma"
+              maxlength="100"
+              [disabled]="isSubmitting">
+            @if (fieldErrors['name']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['name'] }}</span></div>
+            }
           </div>
           
           <div class="form-group">
-            <label for="email">Email Address</label>
-            <input type="email" id="email" name="email" [(ngModel)]="contactData.email" class="form-control" placeholder="john@example.com" [disabled]="isSubmitting">
+            <label for="contactEmail">Email Address <small style="color: #64748b; font-weight: 400;">(Optional)</small></label>
+            <input
+              type="email"
+              id="contactEmail"
+              name="email"
+              [(ngModel)]="contactData.email"
+              (ngModelChange)="clearFieldError('email')"
+              (blur)="validateField('email')"
+              class="form-control"
+              [class.input-invalid]="fieldErrors['email']"
+              [attr.aria-invalid]="!!fieldErrors['email']"
+              placeholder="name@example.com"
+              maxlength="254"
+              [disabled]="isSubmitting">
+            @if (fieldErrors['email']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['email'] }}</span></div>
+            }
           </div>
           
           <div class="form-group">
-            <label for="phone">Phone Number</label>
-            <input type="tel" id="phone" name="phone" [(ngModel)]="contactData.phone" class="form-control" placeholder="+91 XXXXXXXXXX" [disabled]="isSubmitting">
+            <label for="contactPhone">Phone Number <small style="color: #64748b; font-weight: 400;">(Optional)</small></label>
+            <input
+              type="tel"
+              id="contactPhone"
+              name="phone"
+              [(ngModel)]="contactData.phone"
+              (ngModelChange)="clearFieldError('phone')"
+              (blur)="validateField('phone')"
+              class="form-control"
+              [class.input-invalid]="fieldErrors['phone']"
+              [attr.aria-invalid]="!!fieldErrors['phone']"
+              placeholder="10-digit mobile number"
+              maxlength="16"
+              [disabled]="isSubmitting">
+            @if (fieldErrors['phone']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['phone'] }}</span></div>
+            }
           </div>
           
           <div class="form-group">
-            <label for="message">Your Message *</label>
-            <textarea id="message" name="message" [(ngModel)]="contactData.message" rows="5" class="form-control" placeholder="How can we help you?" required [disabled]="isSubmitting"></textarea>
+            <div style="display: flex; justify-content: space-between; align-items: baseline;">
+              <label for="contactMessage">Your Message *</label>
+              <small style="color: #64748b; font-size: 12px;">{{ (contactData.message || '').trim().length }}/2000</small>
+            </div>
+            <textarea
+              id="contactMessage"
+              name="message"
+              [(ngModel)]="contactData.message"
+              (ngModelChange)="clearFieldError('message')"
+              (blur)="validateField('message')"
+              rows="5"
+              class="form-control"
+              [class.input-invalid]="fieldErrors['message']"
+              [attr.aria-invalid]="!!fieldErrors['message']"
+              placeholder="How can we help you? (Minimum 10 characters)"
+              maxlength="2000"
+              [disabled]="isSubmitting"></textarea>
+            @if (fieldErrors['message']) {
+              <div class="field-error-text" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{ fieldErrors['message'] }}</span></div>
+            }
           </div>
           
           <button type="submit" class="btn btn-primary btn-block" style="display: flex; justify-content: center; align-items: center; gap: 0.5rem;" [disabled]="isSubmitting">

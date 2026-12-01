@@ -8,6 +8,11 @@ import { AuthService } from '../../services/auth.service';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { CartService } from '../../services/cart.service';
 import { TiffinService } from '../../services/tiffin.service';
+import {
+  validateAddressText,
+  validateConfirmPassword,
+  validatePassword,
+} from '../../utils/form-validators';
 
 @Component({
   selector: 'app-orders',
@@ -31,6 +36,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   editLandmark = '';
   editSpecialInstructions = '';
   isSavingEditSub = false;
+  editSubErrors: Record<string, string> = {};
 
   areasInMeerut = [
     'Shastri Nagar',
@@ -317,12 +323,28 @@ export class OrdersComponent implements OnInit, OnDestroy {
   closeEditSubModal() {
     this.isEditSubModalOpen = false;
     this.editingSub = null;
+    this.editSubErrors = {};
+  }
+
+  clearEditSubError(field: string) {
+    if (this.editSubErrors[field]) {
+      delete this.editSubErrors[field];
+    }
   }
 
   saveSubscriptionChanges() {
     if (!this.editingSub) return;
-    if (!this.editStreet.trim() || !this.editArea) {
-      alert('Please provide street address and area in Meerut.');
+    this.editSubErrors = {};
+    const streetErr = validateAddressText(this.editStreet, {
+      min: 5,
+      max: 300,
+      label: 'Street / house address',
+    });
+    if (streetErr) this.editSubErrors['street'] = streetErr;
+    if (!this.editArea) this.editSubErrors['area'] = 'Please select your area in Meerut.';
+
+    if (Object.keys(this.editSubErrors).length > 0) {
+      this.cdr.detectChanges();
       return;
     }
 
@@ -485,13 +507,14 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   trackGuestOrder() {
-    if (!this.guestTrackInput.trim()) {
-      this.guestTrackError = 'Please enter a Phone Number or Order ID.';
+    const query = (this.guestTrackInput || '').trim();
+    if (!query || query.length < 3) {
+      this.guestTrackError = 'Please enter a valid 10-digit Phone Number, Email, or Order ID.';
       return;
     }
     this.guestTrackError = '';
     this.isTrackingGuest = true;
-    this.orderService.trackOrder(this.guestTrackInput.trim()).subscribe({
+    this.orderService.trackOrder(query).subscribe({
       next: (orders) => {
         this.isTrackingGuest = false;
         this.isLoading = false;
@@ -526,12 +549,20 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   savePassword() {
     this.passwordError = '';
-    if (!this.newPassword || this.newPassword.length < 6) {
-      this.passwordError = 'Password must be at least 6 characters long.';
+    const pwErr = validatePassword(this.newPassword, {
+      required: true,
+      minLength: 6,
+      maxLength: 128,
+      requireComplexity: false,
+      label: 'Password',
+    });
+    if (pwErr) {
+      this.passwordError = pwErr;
       return;
     }
-    if (this.newPassword !== this.confirmPassword) {
-      this.passwordError = 'Passwords do not match.';
+    const confirmErr = validateConfirmPassword(this.newPassword, this.confirmPassword);
+    if (confirmErr) {
+      this.passwordError = confirmErr;
       return;
     }
 

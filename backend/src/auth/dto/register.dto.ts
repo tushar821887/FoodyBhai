@@ -35,8 +35,11 @@ export class RegisterDto {
   password: string;
 
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() ? value.trim() : undefined,
+  )
   @IsString({ message: 'Phone must be a string' })
-  @Matches(/^[0-9]{10,15}$/, {
+  @Matches(/^[0-9+\-\s()]{10,18}$/, {
     message: 'Phone must be a valid phone number (10-15 digits)',
   })
   phone?: string;
